@@ -88,7 +88,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>A股全市场 · 五维评级台</h1>
+    <h1>A股 + 美股 · 五维评级台</h1>
     <span class="badge" id="badge-count"></span>
     <span class="meta" id="badge-time"></span>
     <span id="unlock-status"></span>
@@ -104,6 +104,7 @@
   <div class="card">
     <div class="toolbar">
       <input type="text" id="q" placeholder="搜索代码 / 名称">
+      <select id="f-market"><option value="">全部市场</option><option value="A股">A股</option><option value="美股">美股</option></select>
       <select id="f-board"><option value="">全部板块</option></select>
       <span class="premium" data-prem="1"><select id="f-grade"><option value="">全部评级</option><option>A</option><option>A-</option><option>B+</option><option>B</option><option>C</option></select></span>
       <span class="premium" data-prem="1"><select id="f-range"><option value="">全部估值</option><option value="pe0">PE&lt;15</option><option value="pe15">PE 15-30</option><option value="pe30">PE&gt;30</option><option value="roe15">ROE&gt;15%</option><option value="growth">净利增速&gt;30%</option></select></span>
@@ -153,9 +154,9 @@
   </div>
 
   <div class="card disc">
-    数据说明：全市场 A 股（剔除 ST/退市），基本面来自东方财富数仓最新业绩报表（主要 2026 三季报），行情估值来自腾讯行情接口。
-    五维评分基于全市场横截面分位数计算：盈利=ROE+毛利率；成长=营收同比+净利同比；估值=PE/PB 越低分越高；健康=盈利与增长的稳健度；护城河=高 ROE+高毛利率代理（单期近似，非长期验证）。
-    综合分为五维等权平均。评分为量化相对排序，不构成投资建议。
+    数据说明：<b>A 股</b>为全市场（剔除 ST/退市），基本面来自东方财富数仓最新业绩报表（主要 2026 三季报），行情估值来自腾讯行情接口；<b>美股</b>为大盘龙头池（约百只），基本面来自 SEC XBRL 年度披露（FY 口径，来源 data.sec.gov），行情估值来自腾讯行情接口。
+    五维评分<b>分市场独立</b>计算横截面分位数（A 股与美股不混算，因估值体系不同）：盈利=ROE+毛利率；成长=营收同比+净利同比；估值=PE/PB 越低分越高；健康=盈利与增长的稳健度；护城河=高 ROE+高毛利率代理。
+    美股 FY 为年度口径，与 A 股季度口径存在时点差异；综合分为五维等权平均，为量化相对排序，不构成投资建议。
   </div>
 </div>
 
@@ -202,11 +203,11 @@ function fmt(v,d){return (v===null||v===undefined||isNaN(v))?'—':Number(v).toF
 function chgCls(v){return v>0?'up':(v<0?'down':'');}
 
 function init(){
-  document.getElementById('badge-count').textContent = DATA.length + ' 只';
-  document.getElementById('badge-time').textContent = '最新披露：' + (DATA[0]&&DATA[0].dt ? DATA[0].dt : '2026三季报');
-  var boards = {}; DATA.forEach(function(x){boards[x.b]=1;});
-  var bs = document.getElementById('f-board');
-  Object.keys(boards).sort().forEach(function(b){var o=document.createElement('option');o.value=b;o.textContent=b;bs.appendChild(o);});
+  var aCnt=DATA.filter(function(x){return !x.m||x.m==='A股';}).length;
+  var uCnt=DATA.filter(function(x){return x.m==='美股';}).length;
+  document.getElementById('badge-count').textContent = DATA.length + ' 只（A股 '+aCnt+' · 美股 '+uCnt+'）';
+  document.getElementById('badge-time').textContent = 'A股最新三季报 · 美股FY年度（SEC）';
+  refreshBoards();
   bindUnlock();
   applyLockState();
   applyFilter();
@@ -231,13 +232,27 @@ function bindUnlock(){
   document.getElementById('open-unlock').onclick=function(){window.Gate.open();};
 }
 
+function refreshBoards(){
+  var mk=document.getElementById('f-market').value;
+  var boards={};
+  DATA.forEach(function(x){if(!mk||x.m===mk) boards[x.b]=1;});
+  var bs=document.getElementById('f-board');
+  var cur=bs.value;
+  bs.innerHTML='<option value="">全部板块</option>';
+  Object.keys(boards).sort().forEach(function(b){var o=document.createElement('option');o.value=b;o.textContent=b;bs.appendChild(o);});
+  if(boards[cur]) bs.value=cur;
+  else bs.value='';
+}
+
 function applyFilter(){
   var q=document.getElementById('q').value.trim().toLowerCase();
+  var mk=document.getElementById('f-market').value;
   var b=document.getElementById('f-board').value;
   var g=document.getElementById('f-grade').value;
   var r=document.getElementById('f-range').value;
   view = DATA.filter(function(x){
     if(q && x.n.toLowerCase().indexOf(q)<0 && x.c.indexOf(q)<0) return false;
+    if(mk && x.m!==mk) return false;
     if(b && x.b!==b) return false;
     if(g && x.g!==g) return false;
     if(r==='pe0' && !(x.pe>0&&x.pe<15)) return false;
@@ -335,7 +350,7 @@ function renderCmp(){
 }
 
 function renderCharts(){
-  var sample=DATA.slice().sort(function(a,b){return b.s-a.s;}).slice(0,800);
+  var sample=view.slice().sort(function(a,b){return b.s-a.s;}).slice(0,800);
   var groups={A:[],'A-':[],'B+':[],B:[],C:[]};
   sample.forEach(function(x){
     if(groups[x.g]) groups[x.g].push([x.sv,x.sg,x.s,x.n]);
@@ -349,7 +364,7 @@ function renderCharts(){
     yAxis:{type:'value',name:'成长分',min:0,max:5,splitLine:{lineStyle:{color:'#e6e9ee'}}},
     series:Object.keys(groups).map(function(g){return {name:g,type:'scatter',data:groups[g],symbolSize:5,itemStyle:{color:colors[g],opacity:0.7}};})
   });
-  var cnt={};DATA.forEach(function(x){cnt[x.g]=(cnt[x.g]||0)+1;});
+  var cnt={};view.forEach(function(x){cnt[x.g]=(cnt[x.g]||0)+1;});
   var gs=['A','A-','B+','B','C'];
   echarts.init(document.getElementById('dist')).setOption({
     tooltip:{trigger:'axis'},
@@ -361,13 +376,16 @@ function renderCharts(){
 }
 
 document.getElementById('q').oninput=applyFilter;
+document.getElementById('f-market').onchange=function(){refreshBoards();applyFilter();renderCharts();};
 document.getElementById('f-board').onchange=applyFilter;
 document.getElementById('f-grade').onchange=applyFilter;
 document.getElementById('f-range').onchange=applyFilter;
 document.getElementById('sort-score').onclick=function(){sortKey='s';sortDir=-1;sortView();renderTable();};
 document.getElementById('clear').onclick=function(){
-  document.getElementById('q').value='';document.getElementById('f-board').value='';
-  document.getElementById('f-grade').value='';document.getElementById('f-range').value='';applyFilter();
+  document.getElementById('q').value='';document.getElementById('f-market').value='';
+  document.getElementById('f-board').value='';
+  document.getElementById('f-grade').value='';document.getElementById('f-range').value='';
+  refreshBoards();applyFilter();
 };
 document.getElementById('cmp-clear').onclick=function(){cmpSet.clear();renderTable();renderCmp();};
 document.querySelectorAll('#tbl th').forEach(function(th){
