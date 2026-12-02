@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股全市场五维评级台</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="data.js"></script>
+<script src="gate-config.js"></script>
+<script src="gate.js"></script>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1c2430;--ink2:#5b6675;--ink3:#8b95a3;--line:#e6e9ee;--navy:#1a3a5c;--navy2:#2c5d8f;--up:#c0392b;--down:#1e8e5a;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.6;}
+  .wrap{max-width:1440px;margin:0 auto;padding:18px 16px 50px;}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px;}
+  h1{font-size:20px;font-weight:700;}
+  .meta{font-size:12px;color:var(--ink3);}
+  .badge{font-size:11px;color:var(--navy);background:#eaf0f6;border-radius:5px;padding:2px 8px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .toolbar input,.toolbar select{border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:12.5px;background:#fff;color:var(--ink);}
+  .toolbar input[type=text]{min-width:180px;}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:12px;padding:6px 12px;border-radius:7px;cursor:pointer;}
+  .btn.on{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px;}
+  .kpi{background:#f8fafc;border-radius:8px;padding:10px 12px;}
+  .kpi .k{font-size:11px;color:var(--ink2);}
+  .kpi .v{font-size:18px;font-weight:700;margin-top:2px;}
+  .sec{font-size:12px;color:var(--ink3);margin:2px 0 12px;}
+  .tblwrap{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:12px;min-width:1000px;}
+  th,td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th{background:#f8fafc;position:sticky;top:0;z-index:2;cursor:pointer;color:var(--ink2);font-weight:600;font-size:11px;}
+  th:hover{color:var(--navy);}
+  td.l,th.l{text-align:left;}
+  tbody tr:hover{background:#f4f8fc;cursor:pointer;}
+  tbody tr.sel{background:#e9f0f7;}
+  .pill{display:inline-block;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:600;}
+  .sc{display:inline-block;width:26px;height:19px;line-height:19px;border-radius:4px;color:#fff;font-size:11px;font-weight:600;margin:0 1px;}
+  .up{color:var(--up);} .down{color:var(--down);}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;}
+  .chart{width:100%;height:400px;}
+  .chart-sm{width:100%;height:400px;}
+  .cmp{display:none;}
+  .cmp.show{display:block;}
+  .cmp table{min-width:auto;}
+  .empty{padding:40px;text-align:center;color:var(--ink3);}
+  .disc{font-size:11px;color:var(--ink3);line-height:1.7;}
+  .lock-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:linear-gradient(90deg,#fff8e8,#fffdf5);border:1px solid #f0dcae;border-radius:10px;padding:10px 14px;margin-bottom:12px;}
+  .lock-banner .lk{font-size:18px;}
+  .lock-banner .tx{flex:1;min-width:200px;font-size:12.5px;color:#8a6d1f;}
+  .lock-banner .tx b{color:#6b4e05;}
+  .lock-btn{border:0;background:var(--navy);color:#fff;font-size:12.5px;font-weight:600;border-radius:7px;padding:8px 18px;cursor:pointer;}
+  .unlock-tag{font-size:11px;color:#1e8e5a;background:#e6f6ee;border-radius:10px;padding:2px 9px;}
+  .locked-box{position:relative;min-height:120px;border:1px dashed #e0c880;border-radius:10px;background:#fffdf6;overflow:hidden;}
+  .locked-box .inner{filter:blur(3px);opacity:.35;pointer-events:none;user-select:none;}
+  .locked-box .veil{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(255,253,246,.55);cursor:pointer;}
+  .locked-box .veil .ic{font-size:24px;}
+  .locked-box .veil .t1{font-size:13px;font-weight:600;color:#7a5c0a;}
+  .locked-box .veil .t2{font-size:11px;color:#9a7d28;}
+  .modal-mask{position:fixed;inset:0;background:rgba(20,30,45,.5);display:none;align-items:center;justify-content:center;z-index:99;padding:16px;}
+  .modal-mask.show{display:flex;}
+  .modal{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px;text-align:center;}
+  .modal h3{font-size:18px;margin-bottom:6px;}
+  .modal p{font-size:12.5px;color:var(--ink2);line-height:1.7;margin-bottom:14px;}
+  .qrbox{width:200px;height:200px;margin:0 auto 12px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:#fafbfc;overflow:hidden;}
+  .qrbox img{max-width:100%;max-height:100%;object-fit:contain;}
+  .qrbox .ph{font-size:13px;font-weight:600;color:var(--navy);}
+  .qrbox .ph small{display:block;font-size:11px;color:var(--ink3);font-weight:400;margin-top:4px;}
+  .modal .confirm{width:100%;border:0;background:var(--navy);color:#fff;font-size:14px;font-weight:600;border-radius:9px;padding:11px;cursor:pointer;margin-top:4px;}
+  .modal .cancel{margin-top:10px;border:0;background:none;color:var(--ink3);font-size:12px;cursor:pointer;}
+  .modal .fine{font-size:10.5px;color:var(--ink3);margin-top:8px;}
+  /* 口令门禁 */
+  .gate-steps{text-align:left;list-style:none;padding:0;margin:2px 0 14px;counter-reset:gs;}
+  .gate-steps li{position:relative;padding:5px 0 5px 28px;font-size:12.5px;color:var(--ink2);line-height:1.6;}
+  .gate-steps li:before{counter-increment:gs;content:counter(gs);position:absolute;left:0;top:5px;width:19px;height:19px;line-height:19px;text-align:center;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:700;}
+  .gate-steps strong{color:var(--navy);}
+  .gate-kw{background:#eaf0f6;color:var(--navy);border-radius:4px;padding:1px 7px;font-weight:700;}
+  .gate-form{display:flex;gap:8px;margin-top:6px;}
+  .gate-form input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;}
+  .gate-form input:focus{outline:none;border-color:var(--navy2);}
+  .gate-form button{border:0;background:var(--navy);color:#fff;font-size:13px;font-weight:600;border-radius:8px;padding:0 20px;cursor:pointer;white-space:nowrap;}
+  .gate-err{min-height:17px;color:var(--up);font-size:11.5px;margin-top:6px;text-align:left;}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>A股全市场 · 五维评级台</h1>
+    <span class="badge" id="badge-count"></span>
+    <span class="meta" id="badge-time"></span>
+    <span id="unlock-status"></span>
+    <span class="meta" style="margin-left:auto;">涨红跌绿 · 数据仅供研究，不构成投资建议</span>
+  </header>
+
+  <div class="lock-banner" id="lock-banner">
+    <span class="lk">🔒</span>
+    <div class="tx">基础榜单免费查看。<b>关注公众号「酒里加盐」回复「评级」</b>获取专属链接，解锁高级筛选、多股对比与完整榜单。</div>
+    <button class="lock-btn" id="open-unlock">扫码关注 · 口令解锁</button>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="搜索代码 / 名称">
+      <select id="f-board"><option value="">全部板块</option></select>
+      <span class="premium" data-prem="1"><select id="f-grade"><option value="">全部评级</option><option>A</option><option>A-</option><option>B+</option><option>B</option><option>C</option></select></span>
+      <span class="premium" data-prem="1"><select id="f-range"><option value="">全部估值</option><option value="pe0">PE&lt;15</option><option value="pe15">PE 15-30</option><option value="pe30">PE&gt;30</option><option value="roe15">ROE&gt;15%</option><option value="growth">净利增速&gt;30%</option></select></span>
+      <button class="btn" id="sort-score">按综合分</button>
+      <button class="btn" id="clear">清除筛选</button>
+      <span class="meta" id="result-count"></span>
+      <span class="meta" id="premium-hint" style="color:#b8860b;">🔒 评级/估值筛选需关注解锁</span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+
+  <div class="card">
+    <div class="sec">点击表头排序 · 点击行加入对比（最多6只）</div>
+    <div class="tblwrap">
+      <table id="tbl">
+        <thead><tr>
+          <th class="l" data-k="n">名称/代码</th><th data-k="b">板块</th>
+          <th data-k="p">现价</th><th data-k="ch">涨跌%</th><th data-k="pe">PE</th><th data-k="pb">PB</th>
+          <th data-k="roe">ROE%</th><th data-k="gm">毛利%</th><th data-k="rv">营收%</th><th data-k="pf">净利%</th>
+          <th data-k="sp">盈利</th><th data-k="sg">成长</th><th data-k="sv">估值</th><th data-k="sh">健康</th><th data-k="sm">护城</th>
+          <th data-k="s">综合</th><th data-k="g">评级</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty" style="display:none;">无匹配结果</div>
+  </div>
+
+  <div class="card cmp premium-box" id="cmp">
+    <div class="toolbar" style="margin-bottom:10px;">
+      <strong style="font-size:14px;">对比篮</strong>
+      <span class="meta" id="cmp-count"></span>
+      <button class="btn" id="cmp-clear" style="margin-left:auto;">清空对比</button>
+    </div>
+    <div id="cmp-content"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="sec" style="font-size:13px;font-weight:600;color:var(--ink);">估值 × 成长分布（抽样800只）</div>
+      <div id="scatter" class="chart"></div>
+    </div>
+    <div class="card">
+      <div class="sec" style="font-size:13px;font-weight:600;color:var(--ink);">评级分布</div>
+      <div id="dist" class="chart-sm"></div>
+    </div>
+  </div>
+
+  <div class="card disc">
+    数据说明：全市场 A 股（剔除 ST/退市），基本面来自东方财富数仓最新业绩报表（主要 2026 三季报），行情估值来自腾讯行情接口。
+    五维评分基于全市场横截面分位数计算：盈利=ROE+毛利率；成长=营收同比+净利同比；估值=PE/PB 越低分越高；健康=盈利与增长的稳健度；护城河=高 ROE+高毛利率代理（单期近似，非长期验证）。
+    综合分为五维等权平均。评分为量化相对排序，不构成投资建议。
+  </div>
+</div>
+
+<div class="modal-mask" id="unlock-mask">
+  <div class="modal">
+    <h3>解锁完整评级数据</h3>
+    <p>解锁后可查看：<b>评级/估值高级筛选、多股对比、完整榜单</b></p>
+    <div class="qrbox" id="qrbox">
+      <img id="qr-img" src="qrcode.png" alt="酒里加盐二维码" onerror="this.style.display='none';document.getElementById('qr-ph').style.display='flex';">
+      <div class="ph" id="qr-ph" style="display:none;">酒里加盐<small>微信扫码关注 · 请将二维码图片命名为 qrcode.png 放入应用目录</small></div>
+    </div>
+    <ol class="gate-steps">
+      <li>微信扫码关注公众号 <strong id="gateAccount">酒里加盐</strong></li>
+      <li>回复关键词 <strong class="gate-kw" id="gateKeyword">评级</strong>，收到专属链接</li>
+      <li>点开链接即可解锁；或在下方输入口令</li>
+    </ol>
+    <div class="gate-form">
+      <input id="gatePass" type="text" autocomplete="off" placeholder="请输入访问口令" maxlength="40">
+      <button id="gateBtn" type="button">解锁</button>
+    </div>
+    <div id="gateErr" class="gate-err" role="alert"></div>
+    <button class="cancel" id="cancel-unlock">稍后再说</button>
+    <div class="fine">解锁后 <span id="gateDays">30</span> 天内无需重复输入 · 数据仅供研究，不构成投资建议</div>
+  </div>
+</div>
+
+<script>
+var DATA = window.STOCK_DATA || [];
+var view = DATA.slice();
+var cmpSet = new Set();
+var sortKey = 's', sortDir = -1;
+var FREE_LIMIT = 100;
+var unlocked = (window.Gate && window.Gate.isUnlocked()) || false;
+// 口令门禁解锁后同步主应用状态
+document.addEventListener('gate:unlocked', function(){
+  unlocked = true;
+  applyLockState();
+  renderTable();
+});
+
+function scColor(v){return v>=4.2?'#1a3a5c':v>=3.8?'#2c5d8f':v>=3.4?'#5a86ad':v>=3?'#9db4c9':'#cfd9e3';}
+function gColor(g){return {A:'#1e8e5a','A-':'#2c8c6a','B+':'#c9971a','B':'#c07a1a','C':'#c0392b'}[g]||'#888';}
+function fmt(v,d){return (v===null||v===undefined||isNaN(v))?'—':Number(v).toFixed(d===undefined?2:d);}
+function chgCls(v){return v>0?'up':(v<0?'down':'');}
+
+function init(){
+  document.getElementById('badge-count').textContent = DATA.length + ' 只';
+  document.getElementById('badge-time').textContent = '最新披露：' + (DATA[0]&&DATA[0].dt ? DATA[0].dt : '2026三季报');
+  var boards = {}; DATA.forEach(function(x){boards[x.b]=1;});
+  var bs = document.getElementById('f-board');
+  Object.keys(boards).sort().forEach(function(b){var o=document.createElement('option');o.value=b;o.textContent=b;bs.appendChild(o);});
+  bindUnlock();
+  applyLockState();
+  applyFilter();
+  renderKPIs(view);
+  renderCharts();
+}
+
+function applyLockState(){
+  var banner=document.getElementById('lock-banner');
+  var status=document.getElementById('unlock-status');
+  document.querySelectorAll('.premium').forEach(function(el){
+    el.style.opacity = unlocked?'1':'0.5';
+    el.style.pointerEvents = unlocked?'auto':'none';
+  });
+  document.getElementById('premium-hint').style.display = unlocked?'none':'inline';
+  var cmp=document.getElementById('cmp');
+  if(unlocked){cmp.classList.remove('locked-box');banner.style.display='none';status.innerHTML='<span class="unlock-tag">✓ 已解锁完整功能</span>';}
+  else{banner.style.display='flex';status.innerHTML='';}
+}
+
+function bindUnlock(){
+  document.getElementById('open-unlock').onclick=function(){window.Gate.open();};
+}
+
+function applyFilter(){
+  var q=document.getElementById('q').value.trim().toLowerCase();
+  var b=document.getElementById('f-board').value;
+  var g=document.getElementById('f-grade').value;
+  var r=document.getElementById('f-range').value;
+  view = DATA.filter(function(x){
+    if(q && x.n.toLowerCase().indexOf(q)<0 && x.c.indexOf(q)<0) return false;
+    if(b && x.b!==b) return false;
+    if(g && x.g!==g) return false;
+    if(r==='pe0' && !(x.pe>0&&x.pe<15)) return false;
+    if(r==='pe15' && !(x.pe>=15&&x.pe<=30)) return false;
+    if(r==='pe30' && !(x.pe>30)) return false;
+    if(r==='roe15' && !(x.roe>15)) return false;
+    if(r==='growth' && !(x.pf>30)) return false;
+    return true;
+  });
+  sortView();
+  document.getElementById('result-count').textContent = '显示 '+view.length+' 只';
+  document.getElementById('empty').style.display = view.length?'none':'block';
+  renderTable();
+  renderKPIs(view);
+}
+
+function sortView(){
+  view.sort(function(a,b){
+    var av=a[sortKey], bv=b[sortKey];
+    if(av===null||av===undefined) av=-1e9;
+    if(bv===null||bv===undefined) bv=-1e9;
+    if(typeof av==='string'){return av.localeCompare(bv)*sortDir;}
+    return (av-bv)*sortDir;
+  });
+}
+
+function renderTable(){
+  var h='';
+  var limit = unlocked ? 600 : FREE_LIMIT;
+  var show=view.slice(0,limit);
+  show.forEach(function(x){
+    var pct=function(v){return fmt(v,1);};
+    h+='<tr data-c="'+x.c+'" class="'+(cmpSet.has(x.c)?'sel':'')+'">'+
+      '<td class="l"><b>'+x.n+'</b><br><span style="color:var(--ink3);font-size:10px;">'+x.c+'</span></td>'+
+      '<td>'+x.b+'</td>'+
+      '<td>'+fmt(x.p)+'</td>'+
+      '<td class="'+chgCls(x.ch)+'">'+(x.ch>0?'+':'')+pct(x.ch)+'</td>'+
+      '<td>'+fmt(x.pe,1)+'</td><td>'+fmt(x.pb,1)+'</td>'+
+      '<td>'+pct(x.roe)+'</td><td>'+pct(x.gm)+'</td>'+
+      '<td class="'+chgCls(x.rv)+'">'+(x.rv>0?'+':'')+pct(x.rv)+'</td>'+
+      '<td class="'+chgCls(x.pf)+'">'+(x.pf>0?'+':'')+pct(x.pf)+'</td>'+
+      ['sp','sg','sv','sh','sm'].map(function(k){return '<td><span class="sc" style="background:'+scColor(x[k])+'">'+fmt(x[k],1)+'</span></td>';}).join('')+
+      '<td><b style="color:var(--navy);font-size:13px;">'+fmt(x.s)+'</b></td>'+
+      '<td><span class="pill" style="background:'+gColor(x.g)+'">'+x.g+'</span></td>'+
+      '</tr>';
+  });
+  if(view.length>limit && !unlocked){
+    h+='<tr><td colspan="17" style="padding:22px;color:#8a6d1f;background:#fffdf6;">'+
+       '🔒 免费版仅显示前 '+FREE_LIMIT+' 只（当前 '+(view.length-FREE_LIMIT)+' 只未显示）· '+
+       '<a href="#" id="inline-unlock" style="color:var(--navy);font-weight:600;">扫码关注「酒里加盐」解锁完整 '+(unlocked?view.length:view.length)+' 只</a></td></tr>';
+  }
+  document.getElementById('tbody').innerHTML=h;
+  if(view.length>limit){
+    document.getElementById('result-count').textContent='共 '+view.length+' 只（当前显示前 '+limit+'，可用筛选缩小范围）';
+  }
+  var iu=document.getElementById('inline-unlock');
+  if(iu) iu.onclick=function(e){e.preventDefault();window.Gate.open();};
+  document.querySelectorAll('#tbody tr').forEach(function(tr){
+    tr.onclick=function(){toggleCmp(tr.getAttribute('data-c'));};
+  });
+}
+
+function renderKPIs(list){
+  if(!list.length){document.getElementById('kpis').innerHTML='';return;}
+  var avg=list.reduce(function(a,x){return a+x.s;},0)/list.length;
+  var aCnt=list.filter(function(x){return x.g==='A'||x.g==='A-';}).length;
+  var up=list.filter(function(x){return x.ch>0;}).length;
+  var top=list.slice().sort(function(a,b){return b.s-a.s;})[0];
+  document.getElementById('kpis').innerHTML=
+    kpi('样本数',list.length)+kpi('平均综合分',avg.toFixed(2))+
+    kpi('A/A- 数量',aCnt)+kpi('上涨占比',(100*up/list.length).toFixed(0)+'%')+
+    kpi('最高分',top.n+' '+top.s.toFixed(2));
+}
+function kpi(k,v){return '<div class="kpi"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>';}
+
+function toggleCmp(code){
+  if(!unlocked){window.Gate.open();return;}
+  if(cmpSet.has(code)) cmpSet.delete(code);
+  else { if(cmpSet.size>=6){alert('最多对比6只');return;} cmpSet.add(code); }
+  renderTable(); renderCmp();
+}
+function renderCmp(){
+  var box=document.getElementById('cmp');
+  if(!cmpSet.size){box.classList.remove('show');return;}
+  box.classList.add('show');
+  var list=DATA.filter(function(x){return cmpSet.has(x.c);});
+  document.getElementById('cmp-count').textContent=list.length+' / 6 只';
+  var fields=[['综合','s'],['盈利','sp'],['成长','sg'],['估值','sv'],['健康','sh'],['护城','sm'],['PE','pe'],['PB','pb'],['ROE%','roe'],['营收%','rv'],['净利%','pf']];
+  var h='<div style="overflow:auto;"><table><thead><tr><th class="l">指标</th>'+list.map(function(x){return '<th>'+x.n+'</th>';}).join('')+'</tr></thead><tbody>';
+  fields.forEach(function(f){
+    h+='<tr><td class="l"><b>'+f[0]+'</b></td>'+list.map(function(x){return '<td>'+fmt(x[f[1]])+'</td>';}).join('')+'</tr>';
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('cmp-content').innerHTML=h;
+}
+
+function renderCharts(){
+  var sample=DATA.slice().sort(function(a,b){return b.s-a.s;}).slice(0,800);
+  var groups={A:[],'A-':[],'B+':[],B:[],C:[]};
+  sample.forEach(function(x){
+    if(groups[x.g]) groups[x.g].push([x.sv,x.sg,x.s,x.n]);
+  });
+  var colors={A:'#1e8e5a','A-':'#2c8c6a','B+':'#c9971a',B:'#c07a1a',C:'#c0392b'};
+  echarts.init(document.getElementById('scatter')).setOption({
+    tooltip:{trigger:'item',formatter:function(p){return p.data[3]+'<br/>估值 '+p.data[0]+' · 成长 '+p.data[1]+'<br/>综合 '+p.data[2];}},
+    legend:{data:Object.keys(groups),top:0,textStyle:{color:'#5b6675'}},
+    grid:{left:8,right:12,top:34,bottom:8,containLabel:true},
+    xAxis:{type:'value',name:'估值分',min:0,max:5,nameLocation:'middle',nameGap:24,splitLine:{lineStyle:{color:'#e6e9ee'}}},
+    yAxis:{type:'value',name:'成长分',min:0,max:5,splitLine:{lineStyle:{color:'#e6e9ee'}}},
+    series:Object.keys(groups).map(function(g){return {name:g,type:'scatter',data:groups[g],symbolSize:5,itemStyle:{color:colors[g],opacity:0.7}};})
+  });
+  var cnt={};DATA.forEach(function(x){cnt[x.g]=(cnt[x.g]||0)+1;});
+  var gs=['A','A-','B+','B','C'];
+  echarts.init(document.getElementById('dist')).setOption({
+    tooltip:{trigger:'axis'},
+    grid:{left:8,right:12,top:20,bottom:8,containLabel:true},
+    xAxis:{type:'category',data:gs,axisLabel:{color:'#5b6675'}},
+    yAxis:{type:'value',splitLine:{lineStyle:{color:'#e6e9ee'}}},
+    series:[{type:'bar',barWidth:'50%',data:gs.map(function(g){return {value:cnt[g]||0,itemStyle:{color:colors[g],borderRadius:[4,4,0,0]}};}),label:{show:true,position:'top',color:'#5b6675'}}]
+  });
+}
+
+document.getElementById('q').oninput=applyFilter;
+document.getElementById('f-board').onchange=applyFilter;
+document.getElementById('f-grade').onchange=applyFilter;
+document.getElementById('f-range').onchange=applyFilter;
+document.getElementById('sort-score').onclick=function(){sortKey='s';sortDir=-1;sortView();renderTable();};
+document.getElementById('clear').onclick=function(){
+  document.getElementById('q').value='';document.getElementById('f-board').value='';
+  document.getElementById('f-grade').value='';document.getElementById('f-range').value='';applyFilter();
+};
+document.getElementById('cmp-clear').onclick=function(){cmpSet.clear();renderTable();renderCmp();};
+document.querySelectorAll('#tbl th').forEach(function(th){
+  th.onclick=function(){
+    var k=th.getAttribute('data-k');
+    if(sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=(k==='pe'||k==='pb')?1:-1;}
+    sortView();renderTable();
+  };
+});
+init();
+</script>
+</body>
+</html>
